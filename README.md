@@ -15,8 +15,8 @@ The dashboard fills the window, so every graph is visible without scrolling the 
 | **Side menu** | One item for each view, grouped as Overview, Graphs and Models. |
 | **Filters** | Round, prefecture, cause and site type, with a reset button and CSV export. |
 | **Main figures** | Displaced people, change since the previous round, households and sites. |
-| **Description** | To the left of each graph: what it shows, how to read it, and a key finding worked out from the current filters. Models also show how reliable they are. |
-| **Graph** | The selected map, graph, model or table. Graphs show exact figures on hover. |
+| **Description** | To the left of each graph, on 40% of the width: what it shows, how to read it, and a key finding worked out from the current filters. Models also show how reliable they are. |
+| **Graph** | The selected map, graph or model, on 60% of the width, or a table. Graphs show exact figures on hover. |
 
 On phones, the graph comes first, followed by its description and the filters.
 
