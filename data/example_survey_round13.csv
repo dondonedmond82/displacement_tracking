@@ -1,0 +1,16 @@
+_uuid,round,date,site_code,site_name,site_type,town_code,latitude,longitude,households,individuals,cause,priority_need
+example-r13-001,13,2024-01-18,BGF-01,Demo site Bangui 1,collective_centre,BGF,4.39164,18.43522,383,1749,conflict,food
+example-r13-002,13,2024-01-18,BGF-02,Demo site Bangui 2,camp,BGF,4.43099,18.55572,1068,5163,conflict,food
+example-r13-003,13,2024-01-18,BGF-03,Demo site Bangui 3,host_community,BGF,4.41358,18.62882,860,4680,conflict,food
+example-r13-004,13,2024-01-16,BBR-01,Demo site Bambari 1,camp,BBR,5.69374,20.72748,190,1028,flood,food
+example-r13-005,13,2024-01-08,BBR-02,Demo site Bambari 2,collective_centre,BBR,5.6995,20.68526,576,2868,conflict,health
+example-r13-006,13,2024-01-18,BRI-01,Demo site Bria 1,collective_centre,BRI,6.55669,22.001,897,4712,flood,protection
+example-r13-007,13,2024-01-12,KGB-01,Demo site Kaga-Bandoro 1,collective_centre,KGB,6.99841,19.14848,761,3869,conflict,food
+example-r13-008,13,2024-01-12,BTG-01,Demo site Batangafo 1,host_community,BTG,7.30906,18.23725,727,3173,conflict,health
+example-r13-009,13,2024-01-10,BIR-01,Demo site Birao 1,collective_centre,BIR,10.24,22.79215,631,3308,flood,shelter
+example-r13-010,13,2024-01-11,PAO-01,Demo site Paoua 1,camp,PAO,7.2255,16.38254,116,640,conflict,health
+example-r13-011,13,2024-01-16,BGF-10,Demo site Bangui 10,camp,BGF,4.4312,18.5205,140,690,conflict,shelter
+example-r13-012,13,2024-01-16,BSU-10,Demo site Bangassou 10,collective_centre,BSU,4.7702,22.8511,95,455,flood,water
+example-r13-013,13,2024-01-16,BOU-10,Demo error: GPS swapped,camp,BOU,15.6012,5.9511,80,400,conflict,shelter
+example-r13-014,13,2024-01-16,NDL-10,Demo error: households missing,camp,NDL,8.4203,20.6611,,310,conflict,shelter
+example-r13-015,13,2024-01-16,ZEM-10,Demo warning: household size,camp,ZEM,5.0402,25.1502,20,900,conflict,shelter

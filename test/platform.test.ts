@@ -7,6 +7,7 @@ import { openDb, type Db } from "../src/server/db";
 import { importCsv } from "../src/server/importer";
 import { checkChange } from "../src/server/quality";
 import { toCsv } from "../src/server/queries";
+import { boxStats, histogram } from "../src/web/stats";
 
 const header = "_uuid,round,date,site_code,site_name,site_type,town_code,latitude,longitude,households,individuals,cause,priority_need";
 const row = (o: Record<string, string | number> = {}) => {
@@ -47,10 +48,27 @@ describe("import and quality checks", () => {
     await expect(importCsv(db, "c.csv", "a,b\n1,2")).rejects.toThrow("Missing columns");
     expect(await db.query("SELECT id FROM import_batch")).toHaveLength(2);
   });
+  it("reads the semicolon CSV that French Excel saves", async () => {
+    const text = "\uFEFF" + csv(row({ _uuid: "fr1", site_code: "S10" })).replaceAll(",", ";").replaceAll("\n", "\r\n");
+    expect(await importCsv(db, "fr.csv", text)).toMatchObject({ accepted: 1, rejected: 0 });
+  });
   it("flags sharp changes only", () => {
     expect(checkChange(500, 1600)?.rule).toBe("SUDDEN_CHANGE");
     expect(checkChange(500, 700)).toBeNull();
     expect(checkChange(10, 40)).toBeNull();
+  });
+});
+
+describe("chart calculations", () => {
+  it("computes quartiles, whiskers and outliers", () => {
+    expect(boxStats([1, 2, 3, 4, 100])).toEqual({ low: 1, q1: 2, median: 3, q3: 4, high: 4, outliers: [100] });
+    expect(boxStats([])).toBeNull();
+  });
+  it("puts every value in one histogram bin", () => {
+    const values = [100, 199, 200, 999, 1000], bins = histogram(values, 5);
+    expect(bins.map((b) => b.count)).toEqual([2, 1, 0, 0, 1, 1]);
+    expect(bins[0]).toMatchObject({ from: 0, to: 200 });
+    expect(histogram([7, 7]).map((b) => b.count)).toEqual([2]);
   });
 });
 
@@ -71,6 +89,8 @@ describe("API", () => {
     expect(total).toBeGreaterThan(0);
     expect(trend).toHaveLength(12);
     expect(trend[5].individuals).toBe(total);
+    const parts = (await get("/api/breakdown")).filter((r: any) => r.round === 6);
+    expect(parts.reduce((n: number, r: any) => n + r.individuals, 0)).toBe(total);
     expect(sites.features[0].geometry.coordinates[0]).toBeGreaterThan(14); // longitude first
   });
   it("applies filters", async () => {

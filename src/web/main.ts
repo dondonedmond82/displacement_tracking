@@ -1,10 +1,8 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { drawCharts, startViews } from "./charts";
+import { el, fmt, label, type Breakdown, type SiteProps } from "./types";
 
-interface SiteProps {
-  code: string; name: string; type: string; town: string; admin1: string; assessed_on: string; households: number;
-  individuals: number; cause: string; priority_need: string; submission_id: string; source_file: string; source_row: number;
-}
 interface SiteCollection { features: { geometry: { coordinates: [number, number] }; properties: SiteProps }[] }
 interface Trend { round: number; start: string; individuals: number; sites: number }
 interface Cluster { cluster: number; sites: number; individuals: number; lat: number; lon: number }
@@ -13,13 +11,7 @@ interface Issue { rule: string; severity: string; message: string; site_code: st
 interface Options { rounds: { round: number; start: string }[]; admin1: string[]; towns: { name: string; lat: number; lon: number }[] }
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const fmt = new Intl.NumberFormat("en-GB");
-const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replaceAll("_", " ");
 const month = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-/** Survey text is always inserted as text, never as HTML. */
-function el(tag: string, text = "", ...children: Node[]) {
-  const e = document.createElement(tag); e.textContent = text; e.append(...children); return e;
-}
 async function api<T>(path: string): Promise<T> {
   const r = await fetch(path);
   if (!r.ok) throw new Error(`The server answered ${r.status}`);
@@ -34,6 +26,8 @@ const form = $<HTMLFormElement>("#filters");
 const map = L.map("map").setView([6.7, 20.6], 6);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
 const clusterLayer = L.layerGroup().addTo(map), siteLayer = L.layerGroup().addTo(map), nearLayer = L.layerGroup().addTo(map);
+/** Set until the map has been fitted once; a hidden map has no size to fit. */
+let fitMap: (() => void) | null = null;
 let point: L.LatLng | null = null;
 
 const params = () => {
@@ -57,29 +51,19 @@ function drawSites(data: SiteCollection) {
     L.circleMarker([lat, lon], { radius: Math.max(4, Math.sqrt(s.individuals) / 7), bubblingMouseEvents: false, color: "#fff", weight: 1, fillColor: "#0b6e8a", fillOpacity: 0.7 })
       .bindPopup(popup(s)).addTo(siteLayer);
   }
-  const total = (k: "individuals" | "households") => data.features.reduce((n, f) => n + f.properties[k], 0);
-  $("#tiles").replaceChildren(...([["People", total("individuals")], ["Households", total("households")], ["Sites", data.features.length]] as const)
-    .map(([k, v]) => el("div", "", el("dt", k), el("dd", fmt.format(v)))));
 }
 
-function drawTrend(rows: Trend[], current: number) {
-  const box = $("#trend");
-  if (!rows.length) { box.replaceChildren(el("p", "No assessments match these filters.")); return; }
-  const W = 330, H = 150, top = 18, base = 128, max = Math.max(...rows.map((r) => r.individuals), 1), step = W / rows.length;
-  const NS = "http://www.w3.org/2000/svg";
-  const node = (t: string, a: Record<string, string | number>, text = "") => {
-    const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, String(a[k])); n.textContent = text; return n;
-  };
-  const svg = node("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Displaced people by round" });
-  rows.forEach((r, i) => {
-    const h = (r.individuals / max) * (base - top), on = r.round === current;
-    const bar = node("rect", { x: i * step + 2, y: base - h, width: Math.max(1, step - 4), height: h, rx: 2, fill: on ? "#0b6e8a" : "#a9c9d2" });
-    bar.append(node("title", {}, `Round ${r.round}, ${month(r.start)}: ${fmt.format(r.individuals)} people, ${r.sites} sites`));
-    const x = i * step + step / 2;
-    svg.append(bar, node("text", { x, y: 143, "text-anchor": "middle" }, String(r.round)));
-    if (on) svg.append(node("text", { x: Math.min(W - 22, Math.max(22, x)), y: base - h - 5, "text-anchor": "middle" }, fmt.format(r.individuals)));
-  });
-  box.replaceChildren(svg);
+function drawTiles(sites: SiteProps[], trend: Trend[], round: number) {
+  const total = (k: "individuals" | "households") => sites.reduce((n, s) => n + s[k], 0);
+  const people = total("individuals"), before = trend.filter((t) => t.round < round).at(-1);
+  const diff = before?.individuals ? (100 * (people - before.individuals)) / before.individuals : null;
+  const tiles: [string, string][] = [["Displaced people", fmt.format(people)],
+    [before ? `Change since round ${before.round}` : "Change", diff === null ? "Not available" : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff).toFixed(1)}%`],
+    ["Households", fmt.format(total("households"))], ["Sites", fmt.format(sites.length)]];
+  $("#tiles").replaceChildren(...tiles.map(([k, v]) => el("div", "", el("dt", k), el("dd", v))));
+  $("#f-map").textContent = sites.length
+    ? `${sites.length} sites in ${new Set(sites.map((s) => s.admin1)).size} prefectures. The largest is ${sites[0]!.name}, with ${fmt.format(sites[0]!.individuals)} people.`
+    : "No data matches these filters.";
 }
 
 function drawClusters(rows: Cluster[]) {
@@ -104,12 +88,13 @@ async function refresh() {
   const ticket = ++latest, p = params();
   $<HTMLAnchorElement>("#export").href = `/api/export.csv?${p}`;
   try {
-    const [sites, trend, clusters] = await Promise.all([
-      api<SiteCollection>(`/api/sites?${p}`), api<Trend[]>(`/api/trend?${p}`),
+    const [sites, trend, breakdown, clusters] = await Promise.all([
+      api<SiteCollection>(`/api/sites?${p}`), api<Trend[]>(`/api/trend?${p}`), api<Breakdown[]>(`/api/breakdown?${p}`),
       $<HTMLInputElement>("#showClusters").checked ? api<Cluster[]>(`/api/clusters?${p}`) : [],
     ]);
     if (ticket !== latest) return; // a newer filter choice is already loading
-    drawSites(sites); drawTrend(trend, Number(p.get("round"))); drawClusters(clusters);
+    drawSites(sites); drawTiles(sites.features.map((f) => f.properties), trend, Number(p.get("round"))); drawClusters(clusters);
+    drawCharts(sites.features.map((f) => f.properties), breakdown, Number(p.get("round")));
     await drawNearby();
     showError();
   } catch (e) { showError(e); }
@@ -117,6 +102,8 @@ async function refresh() {
 
 function drawIssues(rows: Issue[]) {
   const line = (tag: string, cells: string[]) => el("tr", "", ...cells.map((c) => el(tag, c)));
+  const rejected = rows.filter((i) => i.severity === "error").length;
+  $("#f-quality").textContent = `${rejected} problems led to a rejected row, and ${rows.length - rejected} need a review.`;
   $("#issues").replaceChildren(rows.length
     ? el("table", "", el("thead", "", line("th", ["Result", "Rule", "Site", "Detail", "Source"])),
         el("tbody", "", ...rows.map((i) => line("td", [i.severity === "error" ? "Rejected" : "To review", label(i.rule), i.site_code ?? "Unknown",
@@ -131,8 +118,11 @@ async function start() {
     const round = form.elements.namedItem("round") as HTMLSelectElement;
     round.append(...o.rounds.map((r) => option(String(r.round), `${r.round} (${month(r.start)})`)));
     if (!o.rounds.length) throw new Error("No survey file has been imported yet.");
+    round.options[o.rounds.length - 1]!.defaultSelected = true;
     round.selectedIndex = o.rounds.length - 1;
     (form.elements.namedItem("admin1") as HTMLSelectElement).append(...o.admin1.map((a) => option(a, a)));
+    fitMap = () => { map.invalidateSize(); map.fitBounds(L.latLngBounds(o.towns.map((t) => [t.lat, t.lon])).pad(0.08), { animate: false }); };
+    if ($("#map").offsetParent) { fitMap(); fitMap = null; }
     for (const t of o.towns) L.tooltip({ permanent: true, direction: "bottom", className: "town", offset: [0, 6] })
       .setLatLng([t.lat, t.lon]).setContent(el("span", t.name)).addTo(map);
     drawIssues(await api<Issue[]>("/api/issues"));
@@ -143,4 +133,11 @@ form.addEventListener("change", refresh);
 form.addEventListener("submit", (e) => e.preventDefault());
 $("#radius").addEventListener("change", () => drawNearby().catch(showError));
 map.on("click", (e) => { point = e.latlng; drawNearby().catch(showError); });
+form.addEventListener("reset", () => setTimeout(refresh));
+document.addEventListener("viewchange", () => {
+  if (!$("#map").offsetParent) return;
+  if (fitMap) { fitMap(); fitMap = null; } else map.invalidateSize();
+});
+new ResizeObserver(() => { if ($("#map").offsetParent) map.invalidateSize(); }).observe($("#map"));
+startViews();
 start();

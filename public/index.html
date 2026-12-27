@@ -6,29 +6,102 @@
 <link rel="stylesheet" href="app.css"><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Displacement tracking</h1>
-  <p class="notice">Demonstration with synthetic data. Sites and figures are invented.</p>
-</header>
-<form id="filters">
-  <label>Round <select name="round"></select></label>
-  <label>Prefecture <select name="admin1"><option value="">All</option></select></label>
-  <label>Cause <select name="cause"><option value="">All</option><option value="conflict">Conflict</option><option value="flood">Flood</option><option value="other">Other</option></select></label>
-  <label>Site type <select name="type"><option value="">All</option><option value="camp">Camp</option><option value="host_community">Host community</option><option value="collective_centre">Collective centre</option></select></label>
-  <label class="check"><input type="checkbox" id="showClusters"> Show concentrations</label>
-  <a id="export" class="button">Export CSV</a>
-</form>
-<p id="error" role="alert" hidden></p>
-<main>
-  <section id="map" aria-label="Map of displacement sites"></section>
-  <aside>
-    <dl id="tiles"></dl>
-    <section><h2>Displaced people by round</h2><div id="trend"></div></section>
-    <section><h2>Sites near a point</h2>
-      <label>Radius <select id="radius"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> km</label>
-      <div id="nearby"><p>Click the map to list the sites around that point.</p></div></section>
+  <aside class="sidebar">
+    <h1>Displacement tracking<small>Central African Republic</small></h1>
+    <p class="notice">Demonstration: synthetic data</p>
+    <nav role="tablist" aria-label="Views" aria-orientation="vertical">
+      <button type="button" role="tab" id="t-map" aria-controls="p-map" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s6-5.2 6-10a6 6 0 0 0-12 0c0 4.8 6 10 6 10z"/><circle cx="10" cy="8" r="2"/></svg><span>Map</span></button>
+      <button type="button" role="tab" id="t-line" aria-controls="p-line" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15l5-6 4 3 7-8"/></svg><span>Line</span></button>
+      <button type="button" role="tab" id="t-area" aria-controls="p-area" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16V11l5-4 4 3 7-6v12z"/></svg><span>Area</span></button>
+      <button type="button" role="tab" id="t-heat" aria-controls="p-heat" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z"/></svg><span>Heatmap</span></button>
+      <button type="button" role="tab" id="t-bar" aria-controls="p-bar" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V9M10 17V3M16 17v-6"/></svg><span>Bar</span></button>
+      <button type="button" role="tab" id="t-barh" aria-controls="p-barh" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h9M3 16h5"/></svg><span>Horizontal bar</span></button>
+      <button type="button" role="tab" id="t-pie" aria-controls="p-pie" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 10V3M10 10l5 5"/></svg><span>Pie</span></button>
+      <button type="button" role="tab" id="t-hist" aria-controls="p-hist" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-5h4v5M7 17V5h4v12M11 17V8h4v9M2 17h16"/></svg><span>Histogram</span></button>
+      <button type="button" role="tab" id="t-box" aria-controls="p-box" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v4M10 14v4M5 6h10v8H5zM5 10h10"/></svg><span>Box plot</span></button>
+      <button type="button" role="tab" id="t-scatter" aria-controls="p-scatter" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="14" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="13" cy="11" r="1.5"/><circle cx="16" cy="4" r="1.5"/></svg><span>Scatter</span></button>
+      <button type="button" role="tab" id="t-table" aria-controls="p-table" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 8h14M3 12h14M8 4v12"/></svg><span>Table</span></button>
+      <button type="button" role="tab" id="t-quality" aria-controls="p-quality" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10l4 4 8-9"/></svg><span>Data quality</span></button>
+    </nav>
+    <div id="about">
+      <div class="about" data-view="map"><h2>What it shows</h2><p>Where the sites are. The larger the circle, the more people live there.</p><h2>How to read it</h2><p>Select a circle for its details. Select any other place to list the sites around it.</p><h2>Key finding</h2><p class="finding" id="f-map"></p></div>
+      <div class="about" data-view="line" hidden><h2>What it shows</h2><p>Displaced people in each round, with one line for each cause.</p><h2>How to read it</h2><p>A rising line means more people. A peak in a single round can be a data error: check the quality log.</p><h2>Key finding</h2><p class="finding" id="f-line"></p></div>
+      <div class="about" data-view="area" hidden><h2>What it shows</h2><p>The total in each round, divided by type of site.</p><h2>How to read it</h2><p>The top edge is the total. The thickness of a band is the number of people in that type of site.</p><h2>Key finding</h2><p class="finding" id="f-area"></p></div>
+      <div class="about" data-view="heat" hidden><h2>What it shows</h2><p>Every prefecture in every round, in one view.</p><h2>How to read it</h2><p>Darker means more people. Read along a row to follow a prefecture over time.</p><h2>Key finding</h2><p class="finding" id="f-heat"></p></div>
+      <div class="about" data-view="bar" hidden><h2>What it shows</h2><p>People living at sites that reported each priority need.</p><h2>How to read it</h2><p>The tallest bar is the need affecting the most people. Each site reports one need.</p><h2>Key finding</h2><p class="finding" id="f-bar"></p></div>
+      <div class="about" data-view="barh" hidden><h2>What it shows</h2><p>Prefectures ranked by number of displaced people.</p><h2>How to read it</h2><p>Longer bars show where the most people are.</p><h2>Key finding</h2><p class="finding" id="f-barh"></p></div>
+      <div class="about" data-view="pie" hidden><h2>What it shows</h2><p>The share of displaced people for each cause.</p><h2>How to read it</h2><p>A larger slice is a larger share. Use Line to see changes over time.</p><h2>Key finding</h2><p class="finding" id="f-pie"></p></div>
+      <div class="about" data-view="hist" hidden><h2>What it shows</h2><p>How many sites are small, medium or large.</p><h2>How to read it</h2><p>Bars on the left are small sites; bars on the right are the largest.</p><h2>Key finding</h2><p class="finding" id="f-hist"></p></div>
+      <div class="about" data-view="box" hidden><h2>What it shows</h2><p>How site populations vary within each type.</p><h2>How to read it</h2><p>The box holds the middle half of the sites. The line inside is the median. Separate points are outliers.</p><h2>Key finding</h2><p class="finding" id="f-box"></p></div>
+      <div class="about" data-view="scatter" hidden><h2>What it shows</h2><p>Each point is one site.</p><h2>How to read it</h2><p>Points normally follow a line. A point far from the others may be a counting error.</p><h2>Key finding</h2><p class="finding" id="f-scatter"></p></div>
+      <div class="about" data-view="table" hidden><h2>What it shows</h2><p>The figures for every site in the round.</p><h2>How to read it</h2><p>Select a column title to sort. Select it again to reverse the order.</p><h2>Key finding</h2><p class="finding" id="f-table"></p></div>
+      <div class="about" data-view="quality" hidden><h2>What it shows</h2><p>Problems found when the survey files were imported.</p><h2>How to read it</h2><p>Rejected rows are not counted. Rows to review are counted and need checking.</p><h2>Key finding</h2><p class="finding" id="f-quality"></p></div>
+    </div>
   </aside>
-</main>
-<section class="quality"><h2>Data quality log</h2><div id="issues"></div></section>
+  <main>
+    <form id="filters">
+      <label>Round <select name="round"></select></label>
+      <label>Prefecture <select name="admin1"><option value="">All</option></select></label>
+      <label>Cause <select name="cause"><option value="">All</option><option value="conflict">Conflict</option><option value="flood">Flood</option><option value="other">Other</option></select></label>
+      <label>Site type <select name="type"><option value="">All</option><option value="camp">Camp</option><option value="host_community">Host community</option><option value="collective_centre">Collective centre</option></select></label>
+      <button type="reset">Reset</button>
+      <a id="export" class="primary">Export CSV</a>
+    </form>
+    <p id="error" role="alert" hidden></p>
+    <dl id="tiles"></dl>
+    <div id="views">
+      <section role="tabpanel" id="p-map" aria-labelledby="t-map">
+        <div class="view-head"><h2>Displacement sites</h2><span class="round-name"></span></div>
+        <div class="map-view"><div id="map" aria-label="Map of displacement sites"></div>
+        <div class="map-tools"><label class="check"><input type="checkbox" id="showClusters"> Show concentrations</label>
+          <h3>Sites nearby</h3><label>Within <select id="radius"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> km</label>
+          <div id="nearby"><p>Select a place on the map.</p></div></div></div>
+      </section>
+      <section role="tabpanel" id="p-line" aria-labelledby="t-line" hidden>
+        <div class="view-head"><h2>Displaced people by cause</h2><span>All rounds</span></div>
+        <div class="chart" id="c-line"></div>
+      </section>
+      <section role="tabpanel" id="p-area" aria-labelledby="t-area" hidden>
+        <div class="view-head"><h2>Displaced people by site type</h2><span>All rounds</span></div>
+        <div class="chart" id="c-area"></div>
+      </section>
+      <section role="tabpanel" id="p-heat" aria-labelledby="t-heat" hidden>
+        <div class="view-head"><h2>Displaced people by prefecture and round</h2><span>All rounds</span></div>
+        <div class="chart" id="c-heat"></div>
+      </section>
+      <section role="tabpanel" id="p-bar" aria-labelledby="t-bar" hidden>
+        <div class="view-head"><h2>Displaced people by priority need</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-bar"></div>
+      </section>
+      <section role="tabpanel" id="p-barh" aria-labelledby="t-barh" hidden>
+        <div class="view-head"><h2>Displaced people by prefecture</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-barh"></div>
+      </section>
+      <section role="tabpanel" id="p-pie" aria-labelledby="t-pie" hidden>
+        <div class="view-head"><h2>Share of displaced people by cause</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-pie"></div>
+      </section>
+      <section role="tabpanel" id="p-hist" aria-labelledby="t-hist" hidden>
+        <div class="view-head"><h2>Number of sites by population size</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-hist"></div>
+      </section>
+      <section role="tabpanel" id="p-box" aria-labelledby="t-box" hidden>
+        <div class="view-head"><h2>Spread of site population by type</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-box"></div>
+      </section>
+      <section role="tabpanel" id="p-scatter" aria-labelledby="t-scatter" hidden>
+        <div class="view-head"><h2>Households and people at each site</h2><span class="round-name"></span></div>
+        <div class="chart" id="c-scatter"></div>
+      </section>
+      <section role="tabpanel" id="p-table" aria-labelledby="t-table" hidden>
+        <div class="view-head"><h2>All sites</h2><span class="round-name"></span></div>
+        <div class="scroll" id="c-table" tabindex="0" role="region" aria-label="Table of sites"></div>
+      </section>
+      <section role="tabpanel" id="p-quality" aria-labelledby="t-quality" hidden>
+        <div class="view-head"><h2>Data quality log</h2><span>All imported files</span></div>
+        <div class="scroll" id="issues" tabindex="0" role="region" aria-label="Data quality log"></div>
+      </section>
+    </div>
+  </main>
 <script src="app.js"></script>
 </body></html>

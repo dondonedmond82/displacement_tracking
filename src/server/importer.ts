@@ -10,7 +10,10 @@ export async function importCsv(db: Db, sourceFile: string, content: string): Pr
   const sha256 = createHash("sha256").update(content).digest("hex");
   let raw: { record: Record<string, string>; info: { lines: number } }[];
   try {
-    raw = parse(content, { columns: true, bom: true, skip_empty_lines: true, info: true }) as any;
+    // Excel uses ";" instead of "," in many countries, France included.
+    const firstLine = content.split(/\r?\n/, 1)[0]!;
+    const delimiter = firstLine.includes(";") ? ";" : ",";
+    raw = parse(content, { delimiter, columns: true, bom: true, skip_empty_lines: true, info: true }) as any;
   } catch (e) {
     throw new ImportError(`The file is not a valid CSV: ${(e as Error).message}`);
   }

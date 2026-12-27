@@ -47,6 +47,13 @@ export async function trend(db: Db, f: Omit<Filters, "round">) {
      ${FROM} WHERE ${MATCH} GROUP BY a.round ORDER BY a.round`, args(f));
 }
 
+/** People by round, prefecture, cause and site type, for the charts over time. */
+export async function breakdown(db: Db, f: Omit<Filters, "round">) {
+  return db.query(
+    `SELECT a.round, t.admin1, a.cause, s.type, sum(a.individuals)::int AS individuals
+     ${FROM} WHERE ${MATCH} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`, args(f));
+}
+
 /** Sites within a radius of a point, nearest first. */
 export async function nearby(db: Db, lat: number, lon: number, km: number, round: number) {
   return db.query(

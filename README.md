@@ -12,11 +12,12 @@ A GIS web platform that imports field survey data on displaced people, checks it
 - **Quality checks:** missing or invalid fields, duplicates, GPS points outside the country, points far from the declared town, sites that moved, unusual household sizes and sudden population changes. Errors are rejected; warnings are kept for review.
 - **Source traceability:** each figure links to its submission, file and line.
 - **Spatial analysis (PostGIS):** sites within a radius, and concentrations of sites (DBSCAN clustering).
-- **Dashboard:** Leaflet map, filters, totals, trend by round, quality log and CSV export.
+- **Dashboard:** a full-screen layout with a side menu, a short description and key finding for each view, filters, main figures and CSV export.
+- **Views:** map, line, stacked area, heatmap, bar, horizontal bar, pie, histogram, box plot, scatter, sortable table and data quality log.
 
 ## Technology
 
-TypeScript, Node.js, Express, PostgreSQL/PostGIS, Leaflet, Zod, Vitest, Docker, GitHub Actions.
+TypeScript, Node.js, Express, PostgreSQL/PostGIS, Leaflet, Apache ECharts, Zod, Vitest, Docker, GitHub Actions.
 
 ## Run it
 
@@ -52,6 +53,7 @@ DATABASE_URL=postgres://user:password@host:5432/displacement npm run import -- s
 |---|---|
 | `GET /api/sites?round=6&cause=flood&type=camp&admin1=Ouham` | Sites as GeoJSON |
 | `GET /api/trend` | Totals by round (same filters, without `round`) |
+| `GET /api/breakdown` | People by round, prefecture, cause and site type |
 | `GET /api/nearby?lat=4.39&lon=18.56&km=25&round=6` | Sites within a radius, nearest first |
 | `GET /api/clusters?round=6&km=25` | Concentrations of three or more sites |
 | `GET /api/issues` | Quality log |
