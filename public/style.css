@@ -1,0 +1,21 @@
+:root { --ink:#1c2b33; --muted:#5b6b73; --line:#d5dde0; --accent:#0b6e8a; --bg:#f6f8f8; }
+* { box-sizing:border-box }
+body { margin:0; font:15px/1.45 system-ui,sans-serif; color:var(--ink); background:var(--bg) }
+header { padding:14px 20px 6px } h1 { margin:0; font-size:22px } h2 { font-size:15px; margin:0 0 8px }
+.notice { margin:2px 0 0; color:#8a4b00; font-weight:600 }
+form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:10px 20px }
+form label { display:grid; gap:2px; font-size:13px; color:var(--muted) } form .check { display:flex; gap:6px; align-items:center; padding:7px 0 }
+select { font:inherit; color:var(--ink); padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:#fff }
+.button { padding:6px 12px; border-radius:6px; background:var(--accent); color:#fff; text-decoration:none }
+#error { margin:0 20px 10px; padding:8px 12px; background:#fdeaea; color:#8d1c1c; border-radius:6px }
+main { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; padding:0 20px }
+#map { height:600px; border:1px solid var(--line); border-radius:8px; background:#e9eeee; z-index:0 }
+aside { display:grid; gap:14px; align-content:start } aside section,.quality { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px }
+#tiles { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:0 } #tiles div { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px }
+#tiles dt { font-size:12px; color:var(--muted) } #tiles dd { margin:0; font-size:19px; font-weight:650 }
+#trend svg { width:100%; height:auto; display:block } #trend text { font-size:11px; fill:var(--muted) }
+#nearby ul { margin:8px 0 0; padding-left:18px; max-height:150px; overflow:auto } #nearby p { margin:8px 0 0; color:var(--muted) }
+.quality { margin:16px 20px 24px } #issues { overflow-x:auto } table { border-collapse:collapse; width:100%; font-size:14px }
+th,td { text-align:left; padding:5px 10px 5px 0; border-top:1px solid var(--line) } th { border:0; color:var(--muted); font-weight:500 }
+.town { background:none; border:0; box-shadow:none; color:var(--muted); font-size:11px; padding:0 } .town::before { display:none }
+@media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } #map { height:420px } }

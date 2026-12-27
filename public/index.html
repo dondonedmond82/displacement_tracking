@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Displacement tracking</title>
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Displacement tracking</h1>
+  <p class="notice">Demonstration with synthetic data. Sites and figures are invented.</p>
+</header>
+<form id="filters">
+  <label>Round <select name="round"></select></label>
+  <label>Prefecture <select name="admin1"><option value="">All</option></select></label>
+  <label>Cause <select name="cause"><option value="">All</option><option value="conflict">Conflict</option><option value="flood">Flood</option><option value="other">Other</option></select></label>
+  <label>Site type <select name="type"><option value="">All</option><option value="camp">Camp</option><option value="host_community">Host community</option><option value="collective_centre">Collective centre</option></select></label>
+  <label class="check"><input type="checkbox" id="showClusters"> Show concentrations</label>
+  <a id="export" class="button">Export CSV</a>
+</form>
+<p id="error" role="alert" hidden></p>
+<main>
+  <section id="map" aria-label="Map of displacement sites"></section>
+  <aside>
+    <dl id="tiles"></dl>
+    <section><h2>Displaced people by round</h2><div id="trend"></div></section>
+    <section><h2>Sites near a point</h2>
+      <label>Radius <select id="radius"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> km</label>
+      <div id="nearby"><p>Click the map to list the sites around that point.</p></div></section>
+  </aside>
+</main>
+<section class="quality"><h2>Data quality log</h2><div id="issues"></div></section>
+<script src="app.js"></script>
+</body></html>
