@@ -54,6 +54,15 @@ export async function breakdown(db: Db, f: Omit<Filters, "round">) {
      ${FROM} WHERE ${MATCH} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`, args(f));
 }
 
+/** One row per site and round, for the models. "flagged" marks figures that the quality checks want reviewed. */
+export async function panel(db: Db, f: Omit<Filters, "round">) {
+  return db.query(
+    `SELECT s.code, s.name, a.round, to_char(a.assessed_on, 'YYYY-MM-DD') AS assessed_on, s.type, a.cause, a.households, a.individuals,
+            EXISTS (SELECT 1 FROM quality_issue q WHERE q.batch_id = a.batch_id AND q.source_row = a.source_row
+                    AND q.rule IN ('HOUSEHOLD_SIZE', 'SUDDEN_CHANGE')) AS flagged
+     ${FROM} WHERE ${MATCH} ORDER BY s.code, a.round`, args(f));
+}
+
 /** Sites within a radius of a point, nearest first. */
 export async function nearby(db: Db, lat: number, lon: number, km: number, round: number) {
   return db.query(

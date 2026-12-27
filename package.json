@@ -5,7 +5,7 @@
   "description": "GIS platform for displacement tracking: import, quality checks, PostGIS analysis and web map (synthetic data)",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "data": "tsx scripts/generate-data.ts",

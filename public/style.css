@@ -1,20 +1,18 @@
 :root { --ink:#1c2b33; --muted:#5b6b73; --line:#dbe3e6; --accent:#0b6e8a; --bg:#f1f4f5; --side:#12323d; --side-ink:#e8f1f3; --side-muted:#9fb9c1 }
 * { box-sizing:border-box } [hidden] { display:none !important }
 html,body { height:100% }
-body { margin:0; display:grid; grid-template-columns:272px minmax(0,1fr); height:100vh; height:100dvh; overflow:hidden; font:14px/1.45 system-ui,sans-serif; color:var(--ink); background:var(--bg) }
+body { margin:0; display:grid; grid-template-columns:216px minmax(0,1fr); height:100vh; height:100dvh; overflow:hidden; font:14px/1.45 system-ui,sans-serif; color:var(--ink); background:var(--bg) }
 h1,h2,h3,p,dl,dd { margin:0 }
 
 /* Side bar */
 .sidebar { display:flex; flex-direction:column; min-height:0; background:var(--side); color:var(--side-ink) }
-h1 { font-size:17px; line-height:1.3; padding:16px 18px 12px } h1 small { display:block; font-size:12px; font-weight:400; color:var(--side-muted) }
+h1 { font-size:16px; white-space:nowrap; line-height:1.3; padding:16px 18px 12px } h1 small { display:block; font-size:12px; font-weight:400; color:var(--side-muted) }
 .notice { margin:0 18px 10px; color:#ffd58a; font-size:12px; font-weight:600 }
-nav { display:grid; gap:1px; padding:0 10px }
-nav button { display:flex; align-items:center; gap:10px; height:32px; padding:0 10px; border:0; border-radius:6px; background:none; color:var(--side-ink); font:inherit; text-align:left; white-space:nowrap; cursor:pointer }
+nav { flex:1; min-height:0; overflow-y:auto; padding:0 10px 12px } nav h2 { font-size:12px; font-weight:600; color:var(--side-muted); padding:10px 10px 4px }
+nav button { display:flex; width:100%; align-items:center; gap:10px; height:32px; padding:0 10px; border:0; border-radius:6px; background:none; color:var(--side-ink); font:inherit; text-align:left; white-space:nowrap; cursor:pointer }
 nav button:hover { background:#1d4452 } nav button[aria-selected=true] { background:#fff; color:var(--side); font-weight:600 }
 nav button:focus-visible { outline:2px solid #7fd0e4; outline-offset:-2px }
 nav svg { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
-#about { flex:1; min-height:0; overflow-y:auto; margin-top:12px; padding:14px 18px; border-top:1px solid #28505d }
-.about h2 { font-size:12px; font-weight:600; color:var(--side-muted) } .about p { margin-bottom:10px } .about .finding { font-weight:600; margin:0 }
 
 /* Work area */
 main { display:flex; flex-direction:column; gap:12px; min-width:0; min-height:0; padding:12px 16px 16px }
@@ -26,34 +24,35 @@ select,#filters button,.primary { font:inherit; height:32px; padding:0 10px; bor
 #tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:#fff; border:1px solid var(--line); border-radius:8px }
 #tiles div { padding:8px 16px } #tiles div + div { border-left:1px solid var(--line) } #tiles dt { font-size:12px; color:var(--muted) } #tiles dd { font-size:20px; font-weight:650; line-height:1.25 }
 #views { flex:1; min-height:0 }
-[role=tabpanel] { display:flex; flex-direction:column; height:100%; background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 16px 14px }
-.view-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:10px } .view-head h2 { font-size:17px } .view-head span { color:var(--muted); white-space:nowrap }
-.chart,.scroll { flex:1; min-height:0; min-width:0 } .scroll { overflow:auto }
+[role=tabpanel] { display:grid; grid-template-columns:clamp(210px,21vw,290px) minmax(0,1fr); height:100%; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden }
+.about { min-height:0; overflow-y:auto; padding:14px 18px; border-right:1px solid var(--line) }
+.about h2 { font-size:17px; line-height:1.3 } .about .scope { color:var(--muted) } .about h3 { font-size:12px; font-weight:600; color:var(--muted); margin:12px 0 1px } .about .finding { font-weight:600 }
+.visual { min-width:0; min-height:0; margin:14px 16px } .scroll { overflow:auto; margin-top:6px }
 
 /* Map */
-.map-view { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:14px }
-#map { border-radius:6px; background:#e4ebed; z-index:0 }
-.map-tools { min-height:0; overflow-y:auto } .map-tools h3 { font-size:14px; margin:16px 0 6px } .check { display:flex; align-items:center; gap:6px }
+#map { margin:0; background:#e4ebed; z-index:0 }
+.map-tools { margin-top:14px; padding-top:12px; border-top:1px solid var(--line) } .check { display:flex; align-items:center; gap:6px }
 #nearby p { margin-top:8px; color:var(--muted) } #nearby ul { list-style:none; margin:8px 0 0; padding:0 } #nearby li { padding:6px 0; border-top:1px solid var(--line) }
 .town { background:none; border:0; box-shadow:none; color:var(--muted); font-size:11px; padding:0 } .town::before { display:none }
 
 /* Tables */
+#c-table,#issues { font-size:13px } #c-table td:first-child,#c-table td:last-child { white-space:nowrap }
 table { border-collapse:collapse; width:100% } th,td { text-align:left; padding:7px 14px 7px 0; border-bottom:1px solid var(--line) }
 th { position:sticky; top:0; background:#fff; color:var(--muted); font-weight:600; white-space:nowrap } th button { all:unset; cursor:pointer } th button:focus-visible { outline:2px solid var(--accent) }
 .num { text-align:right; font-variant-numeric:tabular-nums; padding-right:28px }
 
-/* Short laptop screens: the menu goes to two columns so that the description stays visible */
+/* Short laptop screens: tighter menu and text, so that everything stays visible */
 @media (min-width:901px) and (max-height:800px) {
-  nav { grid-template-columns:1fr 1fr } nav button { padding:0 8px; gap:7px; height:30px; font-size:13px }
-  h1 { padding:12px 18px 6px } .notice { margin-bottom:8px } #about { margin-top:8px; padding-top:12px }
+  h1 { padding:10px 18px 4px } .notice { margin-bottom:0 } nav h2 { padding:7px 10px 2px } nav button { height:clamp(24px,4.4vh,32px); font-size:13px }
+  main { gap:10px; padding:10px 14px 12px } #tiles div { padding:5px 16px } #tiles dd { font-size:18px }
+  .about { padding:12px 16px; font-size:13px; line-height:1.4 } .about h2 { font-size:16px } .about h3 { margin-top:9px }
 }
-/* Phones and small tablets: menu, graph, then description */
+/* Phones and small tablets: menu, graph, description, then filters */
 @media (max-width:900px) {
   html,body { height:auto } body { display:flex; flex-direction:column; height:auto; overflow:visible }
-  .sidebar { display:contents } h1 { background:var(--side); color:var(--side-ink); padding:12px 16px 6px }
-  nav { display:flex; overflow-x:auto; background:var(--side); padding:4px 10px 10px; position:sticky; top:0; z-index:2 } nav button { flex:none; color:var(--side-ink); height:36px }
-  main { padding:12px } #filters { display:grid; grid-template-columns:1fr 1fr } #filters label { display:grid; gap:2px } #filters select { width:100% } .primary,#filters button { justify-content:center } .notice { background:var(--side); margin:0; padding:0 16px 6px }
+  .sidebar { display:contents } h1 { background:var(--side); color:var(--side-ink); padding:12px 16px 6px } .notice { background:var(--side); margin:0; padding:0 16px 6px }
+  nav { flex:none; display:flex; overflow-x:auto; background:var(--side); padding:4px 10px 10px; position:sticky; top:0; z-index:2 } nav h2 { display:none } nav button { flex:none; width:auto; color:var(--side-ink); height:36px }
+  main { padding:12px } #filters { display:grid; grid-template-columns:1fr 1fr } #filters label { display:grid; gap:2px } #filters select { width:100% } .primary,#filters button { justify-content:center }
   #tiles { grid-template-columns:1fr 1fr } #tiles div + div { border-left:0 }
-  #views { flex:none; order:-1 } [role=tabpanel] { height:420px } #p-map { height:auto } .map-view { grid-template-columns:minmax(0,1fr) } #map { height:340px }
-  #about { flex:none; order:3; margin:0 12px 16px; padding:14px 16px; background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px } .about h2 { color:var(--muted) }
+  #views { flex:none; order:-1 } [role=tabpanel] { display:flex; flex-direction:column; height:auto } .visual { order:-1; flex:none; height:360px; margin:12px } #map { margin:0 } .about { border:0; border-top:1px solid var(--line) }
 }

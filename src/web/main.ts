@@ -1,6 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { drawCharts, startViews } from "./charts";
+import type { PanelRow } from "./models";
 import { el, fmt, label, type Breakdown, type SiteProps } from "./types";
 
 interface SiteCollection { features: { geometry: { coordinates: [number, number] }; properties: SiteProps }[] }
@@ -88,13 +89,13 @@ async function refresh() {
   const ticket = ++latest, p = params();
   $<HTMLAnchorElement>("#export").href = `/api/export.csv?${p}`;
   try {
-    const [sites, trend, breakdown, clusters] = await Promise.all([
-      api<SiteCollection>(`/api/sites?${p}`), api<Trend[]>(`/api/trend?${p}`), api<Breakdown[]>(`/api/breakdown?${p}`),
+    const [sites, trend, breakdown, panel, clusters] = await Promise.all([
+      api<SiteCollection>(`/api/sites?${p}`), api<Trend[]>(`/api/trend?${p}`), api<Breakdown[]>(`/api/breakdown?${p}`), api<PanelRow[]>(`/api/panel?${p}`),
       $<HTMLInputElement>("#showClusters").checked ? api<Cluster[]>(`/api/clusters?${p}`) : [],
     ]);
     if (ticket !== latest) return; // a newer filter choice is already loading
     drawSites(sites); drawTiles(sites.features.map((f) => f.properties), trend, Number(p.get("round"))); drawClusters(clusters);
-    drawCharts(sites.features.map((f) => f.properties), breakdown, Number(p.get("round")));
+    drawCharts(sites.features.map((f) => f.properties), breakdown, Number(p.get("round")), panel);
     await drawNearby();
     showError();
   } catch (e) { showError(e); }

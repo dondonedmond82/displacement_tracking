@@ -24,6 +24,7 @@ export function createApp(db: Db, importToken = process.env.IMPORT_TOKEN) {
   app.get("/api/sites", async (req, res) => { res.json(await q.sitesGeoJson(db, withRound.parse(req.query))); });
   app.get("/api/trend", async (req, res) => { res.json(await q.trend(db, base.parse(req.query))); });
   app.get("/api/breakdown", async (req, res) => { res.json(await q.breakdown(db, base.parse(req.query))); });
+  app.get("/api/panel", async (req, res) => { res.json(await q.panel(db, base.parse(req.query))); });
   app.get("/api/issues", async (_req, res) => { res.json(await q.issues(db)); });
   app.get("/api/nearby", async (req, res) => {
     const p = near.parse(req.query);

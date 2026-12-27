@@ -10,7 +10,11 @@
     <h1>Displacement tracking<small>Central African Republic</small></h1>
     <p class="notice">Demonstration: synthetic data</p>
     <nav role="tablist" aria-label="Views" aria-orientation="vertical">
+      <h2 role="presentation">Overview</h2>
       <button type="button" role="tab" id="t-map" aria-controls="p-map" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s6-5.2 6-10a6 6 0 0 0-12 0c0 4.8 6 10 6 10z"/><circle cx="10" cy="8" r="2"/></svg><span>Map</span></button>
+      <button type="button" role="tab" id="t-table" aria-controls="p-table" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 8h14M3 12h14M8 4v12"/></svg><span>Table</span></button>
+      <button type="button" role="tab" id="t-quality" aria-controls="p-quality" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10l4 4 8-9"/></svg><span>Data quality</span></button>
+      <h2 role="presentation">Graphs</h2>
       <button type="button" role="tab" id="t-line" aria-controls="p-line" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15l5-6 4 3 7-8"/></svg><span>Line</span></button>
       <button type="button" role="tab" id="t-area" aria-controls="p-area" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16V11l5-4 4 3 7-6v12z"/></svg><span>Area</span></button>
       <button type="button" role="tab" id="t-heat" aria-controls="p-heat" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z"/></svg><span>Heatmap</span></button>
@@ -20,23 +24,12 @@
       <button type="button" role="tab" id="t-hist" aria-controls="p-hist" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-5h4v5M7 17V5h4v12M11 17V8h4v9M2 17h16"/></svg><span>Histogram</span></button>
       <button type="button" role="tab" id="t-box" aria-controls="p-box" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v4M10 14v4M5 6h10v8H5zM5 10h10"/></svg><span>Box plot</span></button>
       <button type="button" role="tab" id="t-scatter" aria-controls="p-scatter" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="14" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="13" cy="11" r="1.5"/><circle cx="16" cy="4" r="1.5"/></svg><span>Scatter</span></button>
-      <button type="button" role="tab" id="t-table" aria-controls="p-table" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 8h14M3 12h14M8 4v12"/></svg><span>Table</span></button>
-      <button type="button" role="tab" id="t-quality" aria-controls="p-quality" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10l4 4 8-9"/></svg><span>Data quality</span></button>
+      <h2 role="presentation">Models</h2>
+      <button type="button" role="tab" id="t-linreg" aria-controls="p-linreg" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17L17 4"/><circle cx="6" cy="10" r="1.2"/><circle cx="11" cy="13" r="1.2"/><circle cx="13" cy="5" r="1.2"/></svg><span>Linear regression</span></button>
+      <button type="button" role="tab" id="t-regression" aria-controls="p-regression" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17c4 0 4-12 14-13"/><circle cx="6" cy="8" r="1.2"/><circle cx="13" cy="12" r="1.2"/></svg><span>Regression</span></button>
+      <button type="button" role="tab" id="t-classification" aria-controls="p-classification" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/><rect x="3" y="3" width="14" height="14" rx="1"/></svg><span>Classification</span></button>
+      <button type="button" role="tab" id="t-forecast" aria-controls="p-forecast" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14l5-5 3 2"/><path d="M10 11l7-7" stroke-dasharray="2.5 2.5"/></svg><span>Forecasting</span></button>
     </nav>
-    <div id="about">
-      <div class="about" data-view="map"><h2>What it shows</h2><p>Where the sites are. The larger the circle, the more people live there.</p><h2>How to read it</h2><p>Select a circle for its details. Select any other place to list the sites around it.</p><h2>Key finding</h2><p class="finding" id="f-map"></p></div>
-      <div class="about" data-view="line" hidden><h2>What it shows</h2><p>Displaced people in each round, with one line for each cause.</p><h2>How to read it</h2><p>A rising line means more people. A peak in a single round can be a data error: check the quality log.</p><h2>Key finding</h2><p class="finding" id="f-line"></p></div>
-      <div class="about" data-view="area" hidden><h2>What it shows</h2><p>The total in each round, divided by type of site.</p><h2>How to read it</h2><p>The top edge is the total. The thickness of a band is the number of people in that type of site.</p><h2>Key finding</h2><p class="finding" id="f-area"></p></div>
-      <div class="about" data-view="heat" hidden><h2>What it shows</h2><p>Every prefecture in every round, in one view.</p><h2>How to read it</h2><p>Darker means more people. Read along a row to follow a prefecture over time.</p><h2>Key finding</h2><p class="finding" id="f-heat"></p></div>
-      <div class="about" data-view="bar" hidden><h2>What it shows</h2><p>People living at sites that reported each priority need.</p><h2>How to read it</h2><p>The tallest bar is the need affecting the most people. Each site reports one need.</p><h2>Key finding</h2><p class="finding" id="f-bar"></p></div>
-      <div class="about" data-view="barh" hidden><h2>What it shows</h2><p>Prefectures ranked by number of displaced people.</p><h2>How to read it</h2><p>Longer bars show where the most people are.</p><h2>Key finding</h2><p class="finding" id="f-barh"></p></div>
-      <div class="about" data-view="pie" hidden><h2>What it shows</h2><p>The share of displaced people for each cause.</p><h2>How to read it</h2><p>A larger slice is a larger share. Use Line to see changes over time.</p><h2>Key finding</h2><p class="finding" id="f-pie"></p></div>
-      <div class="about" data-view="hist" hidden><h2>What it shows</h2><p>How many sites are small, medium or large.</p><h2>How to read it</h2><p>Bars on the left are small sites; bars on the right are the largest.</p><h2>Key finding</h2><p class="finding" id="f-hist"></p></div>
-      <div class="about" data-view="box" hidden><h2>What it shows</h2><p>How site populations vary within each type.</p><h2>How to read it</h2><p>The box holds the middle half of the sites. The line inside is the median. Separate points are outliers.</p><h2>Key finding</h2><p class="finding" id="f-box"></p></div>
-      <div class="about" data-view="scatter" hidden><h2>What it shows</h2><p>Each point is one site.</p><h2>How to read it</h2><p>Points normally follow a line. A point far from the others may be a counting error.</p><h2>Key finding</h2><p class="finding" id="f-scatter"></p></div>
-      <div class="about" data-view="table" hidden><h2>What it shows</h2><p>The figures for every site in the round.</p><h2>How to read it</h2><p>Select a column title to sort. Select it again to reverse the order.</p><h2>Key finding</h2><p class="finding" id="f-table"></p></div>
-      <div class="about" data-view="quality" hidden><h2>What it shows</h2><p>Problems found when the survey files were imported.</p><h2>How to read it</h2><p>Rejected rows are not counted. Rows to review are counted and need checking.</p><h2>Key finding</h2><p class="finding" id="f-quality"></p></div>
-    </div>
   </aside>
   <main>
     <form id="filters">
@@ -51,55 +44,164 @@
     <dl id="tiles"></dl>
     <div id="views">
       <section role="tabpanel" id="p-map" aria-labelledby="t-map">
-        <div class="view-head"><h2>Displacement sites</h2><span class="round-name"></span></div>
-        <div class="map-view"><div id="map" aria-label="Map of displacement sites"></div>
-        <div class="map-tools"><label class="check"><input type="checkbox" id="showClusters"> Show concentrations</label>
-          <h3>Sites nearby</h3><label>Within <select id="radius"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> km</label>
-          <div id="nearby"><p>Select a place on the map.</p></div></div></div>
-      </section>
-      <section role="tabpanel" id="p-line" aria-labelledby="t-line" hidden>
-        <div class="view-head"><h2>Displaced people by cause</h2><span>All rounds</span></div>
-        <div class="chart" id="c-line"></div>
-      </section>
-      <section role="tabpanel" id="p-area" aria-labelledby="t-area" hidden>
-        <div class="view-head"><h2>Displaced people by site type</h2><span>All rounds</span></div>
-        <div class="chart" id="c-area"></div>
-      </section>
-      <section role="tabpanel" id="p-heat" aria-labelledby="t-heat" hidden>
-        <div class="view-head"><h2>Displaced people by prefecture and round</h2><span>All rounds</span></div>
-        <div class="chart" id="c-heat"></div>
-      </section>
-      <section role="tabpanel" id="p-bar" aria-labelledby="t-bar" hidden>
-        <div class="view-head"><h2>Displaced people by priority need</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-bar"></div>
-      </section>
-      <section role="tabpanel" id="p-barh" aria-labelledby="t-barh" hidden>
-        <div class="view-head"><h2>Displaced people by prefecture</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-barh"></div>
-      </section>
-      <section role="tabpanel" id="p-pie" aria-labelledby="t-pie" hidden>
-        <div class="view-head"><h2>Share of displaced people by cause</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-pie"></div>
-      </section>
-      <section role="tabpanel" id="p-hist" aria-labelledby="t-hist" hidden>
-        <div class="view-head"><h2>Number of sites by population size</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-hist"></div>
-      </section>
-      <section role="tabpanel" id="p-box" aria-labelledby="t-box" hidden>
-        <div class="view-head"><h2>Spread of site population by type</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-box"></div>
-      </section>
-      <section role="tabpanel" id="p-scatter" aria-labelledby="t-scatter" hidden>
-        <div class="view-head"><h2>Households and people at each site</h2><span class="round-name"></span></div>
-        <div class="chart" id="c-scatter"></div>
+        <div class="about">
+          <h2>Displacement sites</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>Where the sites are. The larger the circle, the more people live there.</p>
+          <h3>How to read it</h3><p>Select a circle for its details. Select any other place to list the sites around it.</p>
+          <h3>Key finding</h3><p class="finding" id="f-map"></p>
+          <div class="map-tools"><label class="check"><input type="checkbox" id="showClusters"> Show concentrations</label><h3>Sites nearby</h3><label>Within <select id="radius"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> km</label><div id="nearby"><p>Select a place on the map.</p></div></div>
+        </div>
+        <div class="visual" id="map" aria-label="Map of displacement sites"></div>
       </section>
       <section role="tabpanel" id="p-table" aria-labelledby="t-table" hidden>
-        <div class="view-head"><h2>All sites</h2><span class="round-name"></span></div>
-        <div class="scroll" id="c-table" tabindex="0" role="region" aria-label="Table of sites"></div>
+        <div class="about">
+          <h2>All sites</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>The figures for every site in the round.</p>
+          <h3>How to read it</h3><p>Select a column title to sort. Select it again to reverse the order.</p>
+          <h3>Key finding</h3><p class="finding" id="f-table"></p>
+          
+        </div>
+        <div class="visual scroll" id="c-table" tabindex="0" role="region" aria-label="Table of sites"></div>
       </section>
       <section role="tabpanel" id="p-quality" aria-labelledby="t-quality" hidden>
-        <div class="view-head"><h2>Data quality log</h2><span>All imported files</span></div>
-        <div class="scroll" id="issues" tabindex="0" role="region" aria-label="Data quality log"></div>
+        <div class="about">
+          <h2>Data quality log</h2><p class="scope"><span>All imported files</span></p>
+          <h3>What it shows</h3><p>Problems found when the survey files were imported.</p>
+          <h3>How to read it</h3><p>Rejected rows are not counted. Rows to review are counted and need checking.</p>
+          <h3>Key finding</h3><p class="finding" id="f-quality"></p>
+          
+        </div>
+        <div class="visual scroll" id="issues" tabindex="0" role="region" aria-label="Data quality log"></div>
+      </section>
+      <section role="tabpanel" id="p-line" aria-labelledby="t-line" hidden>
+        <div class="about">
+          <h2>Displaced people by cause</h2><p class="scope"><span>All rounds</span></p>
+          <h3>What it shows</h3><p>Displaced people in each round, with one line for each cause.</p>
+          <h3>How to read it</h3><p>A rising line means more people. A peak in a single round can be a data error: check the quality log.</p>
+          <h3>Key finding</h3><p class="finding" id="f-line"></p>
+          
+        </div>
+        <div class="visual" id="c-line"></div>
+      </section>
+      <section role="tabpanel" id="p-area" aria-labelledby="t-area" hidden>
+        <div class="about">
+          <h2>Displaced people by site type</h2><p class="scope"><span>All rounds</span></p>
+          <h3>What it shows</h3><p>The total in each round, divided by type of site.</p>
+          <h3>How to read it</h3><p>The top edge is the total. The thickness of a band is the number of people in that type of site.</p>
+          <h3>Key finding</h3><p class="finding" id="f-area"></p>
+          
+        </div>
+        <div class="visual" id="c-area"></div>
+      </section>
+      <section role="tabpanel" id="p-heat" aria-labelledby="t-heat" hidden>
+        <div class="about">
+          <h2>Displaced people by prefecture and round</h2><p class="scope"><span>All rounds</span></p>
+          <h3>What it shows</h3><p>Every prefecture in every round, in one view.</p>
+          <h3>How to read it</h3><p>Darker means more people. Read along a row to follow a prefecture over time.</p>
+          <h3>Key finding</h3><p class="finding" id="f-heat"></p>
+          
+        </div>
+        <div class="visual" id="c-heat"></div>
+      </section>
+      <section role="tabpanel" id="p-bar" aria-labelledby="t-bar" hidden>
+        <div class="about">
+          <h2>Displaced people by priority need</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>People living at sites that reported each priority need.</p>
+          <h3>How to read it</h3><p>The tallest bar is the need affecting the most people. Each site reports one need.</p>
+          <h3>Key finding</h3><p class="finding" id="f-bar"></p>
+          
+        </div>
+        <div class="visual" id="c-bar"></div>
+      </section>
+      <section role="tabpanel" id="p-barh" aria-labelledby="t-barh" hidden>
+        <div class="about">
+          <h2>Displaced people by prefecture</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>Prefectures ranked by number of displaced people.</p>
+          <h3>How to read it</h3><p>Longer bars show where the most people are.</p>
+          <h3>Key finding</h3><p class="finding" id="f-barh"></p>
+          
+        </div>
+        <div class="visual" id="c-barh"></div>
+      </section>
+      <section role="tabpanel" id="p-pie" aria-labelledby="t-pie" hidden>
+        <div class="about">
+          <h2>Share of displaced people by cause</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>The share of displaced people for each cause.</p>
+          <h3>How to read it</h3><p>A larger slice is a larger share. Use Line to see changes over time.</p>
+          <h3>Key finding</h3><p class="finding" id="f-pie"></p>
+          
+        </div>
+        <div class="visual" id="c-pie"></div>
+      </section>
+      <section role="tabpanel" id="p-hist" aria-labelledby="t-hist" hidden>
+        <div class="about">
+          <h2>Number of sites by population size</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>How many sites are small, medium or large.</p>
+          <h3>How to read it</h3><p>Bars on the left are small sites; bars on the right are the largest.</p>
+          <h3>Key finding</h3><p class="finding" id="f-hist"></p>
+          
+        </div>
+        <div class="visual" id="c-hist"></div>
+      </section>
+      <section role="tabpanel" id="p-box" aria-labelledby="t-box" hidden>
+        <div class="about">
+          <h2>Spread of site population by type</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>How site populations vary within each type.</p>
+          <h3>How to read it</h3><p>The box holds the middle half of the sites. The line inside is the median. Separate points are outliers.</p>
+          <h3>Key finding</h3><p class="finding" id="f-box"></p>
+          
+        </div>
+        <div class="visual" id="c-box"></div>
+      </section>
+      <section role="tabpanel" id="p-scatter" aria-labelledby="t-scatter" hidden>
+        <div class="about">
+          <h2>Households and people at each site</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>Each point is one site.</p>
+          <h3>How to read it</h3><p>Points normally follow a line. A point far from the others may be a counting error.</p>
+          <h3>Key finding</h3><p class="finding" id="f-scatter"></p>
+          
+        </div>
+        <div class="visual" id="c-scatter"></div>
+      </section>
+      <section role="tabpanel" id="p-linreg" aria-labelledby="t-linreg" hidden>
+        <div class="about">
+          <h2>People and households</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>The straight line that best links the number of households to the number of people at each site.</p>
+          <h3>How to read it</h3><p>Use the line to estimate a site's population when only its households are known.</p>
+          <h3>Key finding</h3><p class="finding" id="f-linreg"></p>
+          <h3>Reliability</h3><p id="k-linreg"></p>
+        </div>
+        <div class="visual" id="c-linreg"></div>
+      </section>
+      <section role="tabpanel" id="p-regression" aria-labelledby="t-regression" hidden>
+        <div class="about">
+          <h2>Predicted and actual population</h2><p class="scope"><span class="round-name"></span></p>
+          <h3>What it shows</h3><p>A multiple regression that predicts each site from its previous population, cause, type and floods in the July to October rains. It learns only from earlier rounds.</p>
+          <h3>How to read it</h3><p>Points on the dashed line were predicted exactly. Points above it had more people than expected.</p>
+          <h3>Key finding</h3><p class="finding" id="f-regression"></p>
+          <h3>Reliability</h3><p id="k-regression"></p>
+        </div>
+        <div class="visual" id="c-regression"></div>
+      </section>
+      <section role="tabpanel" id="p-classification" aria-labelledby="t-classification" hidden>
+        <div class="about">
+          <h2>Which sites grow by more than 5%</h2><p class="scope"><span>Latest rounds</span></p>
+          <h3>What it shows</h3><p>A logistic regression that says whether a site will grow by more than 5% in a round. It learns from the earlier rounds and is tested on the latest ones.</p>
+          <h3>How to read it</h3><p>Correct answers are at top left and bottom right. The other two cells are errors.</p>
+          <h3>Key finding</h3><p class="finding" id="f-classification"></p>
+          <h3>Reliability</h3><p id="k-classification"></p>
+        </div>
+        <div class="visual" id="c-classification"></div>
+      </section>
+      <section role="tabpanel" id="p-forecast" aria-labelledby="t-forecast" hidden>
+        <div class="about">
+          <h2>Displaced people in the next 3 rounds</h2><p class="scope"><span>All rounds</span></p>
+          <h3>What it shows</h3><p>The total recorded so far and a forecast from its recent trend (Holt's method).</p>
+          <h3>How to read it</h3><p>The dashed line is the forecast. If the trend continues, the true figure should fall in the shaded area 8 times out of 10. The vertical axis does not start at zero.</p>
+          <h3>Key finding</h3><p class="finding" id="f-forecast"></p>
+          <h3>Reliability</h3><p id="k-forecast"></p>
+        </div>
+        <div class="visual" id="c-forecast"></div>
       </section>
     </div>
   </main>

@@ -7,6 +7,7 @@ import { openDb, type Db } from "../src/server/db";
 import { importCsv } from "../src/server/importer";
 import { checkChange } from "../src/server/quality";
 import { toCsv } from "../src/server/queries";
+import { classifyGrowth, forecast, holt, linearFit, predictRound, totals, type PanelRow } from "../src/web/models";
 import { boxStats, histogram } from "../src/web/stats";
 
 const header = "_uuid,round,date,site_code,site_name,site_type,town_code,latitude,longitude,households,individuals,cause,priority_need";
@@ -72,6 +73,32 @@ describe("chart calculations", () => {
   });
 });
 
+describe("models", () => {
+  const p = (code: string, round: number, individuals: number, more: Partial<PanelRow> = {}): PanelRow =>
+    ({ code, name: code, round, assessed_on: "2023-02-01", type: "camp", cause: "conflict", households: 10, individuals, flagged: false, ...more });
+  it("fits a known straight line", () => {
+    const f = linearFit([1, 2, 3, 4], [7, 9, 11, 13])!;
+    expect(f.slope).toBeCloseTo(2); expect(f.intercept).toBeCloseTo(5); expect(f.r2).toBeCloseTo(1);
+    expect(linearFit([1, 1, 1], [1, 2, 3])).toBeNull();
+  });
+  it("fills gaps and leaves out flagged figures", () => {
+    const rows = [p("A", 1, 100), p("A", 2, 9999, { flagged: true }), p("A", 3, 200), p("B", 1, 10), p("B", 2, 20)];
+    expect(totals(rows).map((t) => t.total)).toEqual([110, 170, 220]);
+  });
+  it("continues a steady trend", () => {
+    const f = holt([10, 20, 30, 40, 50, 60, 70, 80], 2);
+    expect(f[0]!.value).toBeCloseTo(90); expect(f[1]!.value).toBeCloseTo(100);
+  });
+  it("predicts a round without looking at it", () => {
+    const rows = Array.from({ length: 12 }, (_, s) => Array.from({ length: 6 }, (_, r) => p(`S${s}`, r + 1, Math.round((500 + 100 * s) * 1.1 ** r)))).flat();
+    const r = predictRound(rows, 6)!;
+    expect(r.trained).toBe(48);
+    expect(r.error).toBeLessThan(5);
+    expect(r.naiveError).toBeGreaterThan(100);
+    expect(predictRound(rows, 2)).toBeNull();
+  });
+});
+
 describe("API", () => {
   let db: Db, server: Server, base: string;
   beforeAll(async () => {
@@ -92,6 +119,14 @@ describe("API", () => {
     const parts = (await get("/api/breakdown")).filter((r: any) => r.round === 6);
     expect(parts.reduce((n: number, r: any) => n + r.individuals, 0)).toBe(total);
     expect(sites.features[0].geometry.coordinates[0]).toBeGreaterThan(14); // longitude first
+  });
+  it("gives the models a usable panel", async () => {
+    const rows: PanelRow[] = await get("/api/panel");
+    expect(rows.filter((r) => r.flagged).map((r) => `${r.code} ${r.round}`)).toEqual(["BRI-04 5", "BRI-04 6"]);
+    const c = classifyGrowth(rows)!, f = forecast(rows)!;
+    expect(c.hit + c.missed + c.falseAlarm + c.correctNo).toBe(c.n);
+    expect(f.next.map((n) => n.round)).toEqual([13, 14, 15]);
+    expect(f.next.every((n) => n.low <= n.value && n.value <= n.high)).toBe(true);
   });
   it("applies filters", async () => {
     const r = await get("/api/sites?round=6&cause=flood");

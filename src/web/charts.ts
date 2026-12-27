@@ -2,6 +2,7 @@ import * as echarts from "echarts/core";
 import { BarChart, BoxplotChart, HeatmapChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
+import { classifyGrowth, forecast, linearFit, predictRound, type PanelRow } from "./models";
 import { boxStats, histogram, sumBy } from "./stats";
 import { el, fmt, label, type Breakdown, type SiteProps } from "./types";
 
@@ -26,13 +27,13 @@ const legend = { top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 
 const people = (v: unknown) => `${fmt.format(Number(v))} people`;
 
 const instances = new Map<string, echarts.ECharts>();
-function draw(id: string, description: string, option: echarts.EChartsCoreOption | null) {
+function draw(id: string, description: string, option: echarts.EChartsCoreOption | null, emptyText = "No data matches these filters.") {
   const box = document.getElementById(id)!;
   if (!box.offsetParent) return; // hidden tab: drawn when it is opened
   let chart = instances.get(id);
   if (!option) {
     chart?.dispose(); instances.delete(id);
-    box.replaceChildren(el("p", "No data matches these filters."));
+    box.replaceChildren(el("p", emptyText));
     return;
   }
   if (!chart) {
@@ -57,9 +58,7 @@ function openTab(tab: HTMLButtonElement) {
     t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute("aria-controls")!)!.hidden = !on;
   }
-  const view = tab.id.slice(2);
-  document.querySelectorAll<HTMLElement>(".about").forEach((a) => { a.hidden = a.dataset.view !== view; });
-  history.replaceState(null, "", `#${view}`);
+  history.replaceState(null, "", `#${tab.id.slice(2)}`);
   tab.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (last) drawCharts(...last);
   document.dispatchEvent(new Event("viewchange"));
@@ -107,8 +106,8 @@ function writeFindings(sites: SiteProps[], rows: Breakdown[]) {
   set("table", sites.length ? `${sites.length} sites with ${people(total)} in ${fmt.format(households)} households.` : null);
 }
 
-export function drawCharts(sites: SiteProps[], rows: Breakdown[], round: number) {
-  last = [sites, rows, round];
+export function drawCharts(sites: SiteProps[], rows: Breakdown[], round: number, panel: PanelRow[]) {
+  last = [sites, rows, round, panel];
   writeFindings(sites, rows);
   const rounds = [...new Set(rows.map((r) => r.round))].sort((a, b) => a - b);
   const some = sites.length > 0, any = rows.length > 0;
@@ -189,8 +188,95 @@ export function drawCharts(sites: SiteProps[], rows: Breakdown[], round: number)
     series: [{ type: "heatmap", data: cells, itemStyle: { borderColor: "#fff", borderWidth: 2 } }],
   } : null);
 
+  drawModels(panel, round);
   document.querySelectorAll(".round-name").forEach((n) => { n.textContent = `Round ${round}`; });
   drawTable(sites);
+}
+
+const say = (id: string, finding: string, check = "") => {
+  document.getElementById(`f-${id}`)!.textContent = finding;
+  document.getElementById(`k-${id}`)!.textContent = check;
+};
+const whole = (n: number) => fmt.format(Math.round(n)), percent = (n: number) => `${(100 * n).toFixed(1)}%`;
+const versus = (model: number, simple: number, show: (n: number) => string) =>
+  `Average error: ${show(model)}, against ${show(simple)} when simply repeating the previous round. ${model < simple * 0.95 ? "The model does better." : model > simple * 1.05 ? "The simple method does better here." : "The two are about equal."}`;
+
+function drawModels(panel: PanelRow[], round: number) {
+  const point = { symbolSize: 11, itemStyle: { borderColor: "#fff", borderWidth: 1.5, opacity: 0.9 } };
+  const rule = { type: "line" as const, showSymbol: false, silent: true, tooltip: { show: false } };
+
+  // Linear regression
+  const now = panel.filter((r) => r.round === round && !r.flagged);
+  const fit = linearFit(now.map((r) => r.households), now.map((r) => r.individuals));
+  const few = "At least 3 different sites are needed. Choose wider filters.";
+  if (!fit) { draw("c-linreg", "", null, few); say("linreg", few); }
+  else {
+    const xs = now.map((r) => r.households), ends = [Math.min(...xs), Math.max(...xs)];
+    draw("c-linreg", "Scatter plot of households and people with the fitted straight line", {
+      legend, grid, xAxis: value("Households", true), yAxis: value("People"),
+      tooltip: { trigger: "item", formatter: (p: any) => { const r = p.data.row as PanelRow;
+        return `<b>${esc(r.name)}</b><br>${fmt.format(r.households)} households, ${people(r.individuals)}<br>Line: ${whole(fit.intercept + fit.slope * r.households)}`; } },
+      series: [{ type: "scatter", name: "Sites", color: CAUSES.conflict, ...point, data: now.map((row) => ({ value: [row.households, row.individuals], row })) },
+        { ...rule, name: "Fitted line", color: CAUSES.flood, lineStyle: { width: 2.5 }, data: ends.map((x) => [x, fit.intercept + fit.slope * x]) }],
+    });
+    say("linreg", `Each extra household adds about ${fit.slope.toFixed(1)} people.`,
+      fit.r2 === null ? "" : `R² is ${fit.r2.toFixed(2)}: households explain ${Math.round(100 * fit.r2)}% of the differences between sites.`);
+  }
+
+  // Multiple regression
+  const reg = predictRound(panel, round), early = "Too little history to learn from. Choose a later round or wider filters.";
+  if (!reg) { draw("c-regression", "", null, early); say("regression", early); }
+  else {
+    const top = Math.max(...reg.points.flatMap((p) => [p.actual, p.predicted]));
+    draw("c-regression", "Scatter plot of predicted against actual population", {
+      legend, grid, xAxis: value("Predicted people", true), yAxis: value("Actual people"),
+      tooltip: { trigger: "item", formatter: (p: any) => `<b>${esc(p.data.name)}</b><br>Predicted: ${whole(p.value[0])}<br>Actual: ${whole(p.value[1])}` },
+      series: [{ type: "scatter", name: "Sites", color: CAUSES.conflict, ...point, data: reg.points.map((p) => ({ name: p.name, value: [p.predicted, p.actual] })) },
+        { ...rule, name: "Perfect prediction", color: MUTED, lineStyle: { width: 2, type: "dashed" }, data: [[0, 0], [top, top]] }],
+    });
+    const worst = [...reg.points].sort((a, b) => Math.abs(b.actual - b.predicted) - Math.abs(a.actual - a.predicted))[0]!;
+    say("regression", `Largest gap in round ${round}: ${worst.name}, with ${whole(worst.actual)} people against ${whole(worst.predicted)} predicted.`,
+      `${versus(reg.error, reg.naiveError, (n) => `${whole(n)} people per site`)}`);
+  }
+
+  // Classification
+  const cls = classifyGrowth(panel), rare = "Too few examples of growth to learn from. Choose wider filters.";
+  if (!cls) { draw("c-classification", "", null, rare); say("classification", rare); }
+  else {
+    const cells = [[0, 1, cls.hit, "correct"], [1, 1, cls.missed, "missed growth"], [0, 0, cls.falseAlarm, "false alarm"], [1, 0, cls.correctNo, "correct"]] as const;
+    const high = Math.max(...cells.map((c) => c[2]), 1);
+    draw("c-classification", "Confusion matrix of predicted and actual growth", {
+      grid: { ...grid, top: 6 }, xAxis: { ...category(["Growth", "No growth"], "Model prediction"), splitArea: { show: false } }, yAxis: { ...category(["No growth", "Growth"], "What happened"), nameGap: 76 },
+      tooltip: { trigger: "item", formatter: (p: any) => `${p.value[2]} cases: ${cells[p.dataIndex]![3]}` },
+      visualMap: { show: false, min: 0, max: high, inRange: { color: RAMP } },
+      series: [{ type: "heatmap", itemStyle: { borderColor: "#fff", borderWidth: 3 },
+        data: cells.map(([x, y, n]) => ({ value: [x, y, n], label: { color: n / high > 0.45 ? "#fff" : INK } })),
+        label: { show: true, fontSize: 18, lineHeight: 24, formatter: (p: any) => `${p.value[2]}\n${cells[p.dataIndex]![3]}` } }],
+    });
+    say("classification", `The model found ${cls.hit} of the ${cls.hit + cls.missed} cases of growth, with ${cls.falseAlarm} false alarms.`,
+      `Tested on rounds ${cls.from} to ${cls.to}. Correct in ${percent(cls.accuracy)} of ${cls.n} cases, against ${percent(cls.baseline)} when always giving the most common answer.`);
+  }
+
+  // Forecasting
+  const fc = forecast(panel), short8 = "At least 8 rounds of data are needed.";
+  if (!fc) { draw("c-forecast", "", null, short8); say("forecast", short8); }
+  else {
+    const h = fc.history, end = h.at(-1)!, gap = h.slice(0, -1).map(() => null);
+    const next = [{ round: end.round, value: end.total, low: end.total, high: end.total }, ...fc.next];
+    draw("c-forecast", "Line chart of total displaced people with a forecast for the next rounds", {
+      legend: { ...legend, data: ["Recorded", "Forecast", "80% range"] }, grid, xAxis: category([...h.map((x) => String(x.round)), ...fc.next.map((x) => String(x.round))], "Round"),
+      yAxis: { ...value("People"), scale: true },
+      tooltip: { trigger: "axis", formatter: (ps: any) => { const i = ps[0].dataIndex, f = fc.next[i - h.length];
+        return f ? `Round ${f.round} (forecast)<br><b>${whole(f.value)}</b> people<br>80% range: ${whole(f.low)} to ${whole(f.high)}` : `Round ${h[i]!.round}<br><b>${fmt.format(h[i]!.total)}</b> people`; } },
+      series: [
+        { type: "line", name: "low", stack: "range", stackStrategy: "all", data: [...gap, ...next.map((n) => n.low)], symbol: "none", lineStyle: { opacity: 0 }, silent: true },
+        { type: "line", name: "80% range", stack: "range", stackStrategy: "all", data: [...gap, ...next.map((n) => n.high - n.low)], symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: "#fbd3bd", opacity: 0.8 }, color: "#fbd3bd", silent: true },
+        { type: "line", name: "Recorded", data: h.map((x) => x.total), color: CAUSES.conflict, lineStyle: { width: 2 }, symbol: "circle", symbolSize: 8 },
+        { type: "line", name: "Forecast", data: [...gap, ...next.map((n) => n.value)], color: CAUSES.flood, lineStyle: { width: 2, type: "dashed" }, symbol: "circle", symbolSize: 8 }],
+    });
+    const f = fc.next.at(-1)!;
+    say("forecast", `About ${whole(f.value)} people in round ${f.round}, probably between ${whole(f.low)} and ${whole(f.high)}.`, versus(fc.error, fc.naiveError, percent));
+  }
 }
 
 const COLUMNS: [keyof SiteProps, string][] = [["name", "Site"], ["admin1", "Prefecture"], ["type", "Type"], ["cause", "Cause"],
