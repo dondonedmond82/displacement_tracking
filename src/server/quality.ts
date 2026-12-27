@@ -25,7 +25,7 @@ export const recordSchema = z.object({
 export type SurveyRecord = z.infer<typeof recordSchema>;
 
 export type Severity = "error" | "warning"; // error: row rejected; warning: kept, to be reviewed
-export interface Issue { rule: string; severity: Severity; message: string }
+export interface Issue { rule: string; severity: Severity; message: string; params: Record<string, unknown> }
 
 export const LIMITS = { minHouseholdSize: 2, maxHouseholdSize: 10, townKm: 40, movedKm: 2, changeFactor: 3 };
 
@@ -35,19 +35,24 @@ export function checkRecord(r: SurveyRecord): Issue[] {
   const b = COUNTRY_BOX;
   if (r.latitude < b.minLat || r.latitude > b.maxLat || r.longitude < b.minLon || r.longitude > b.maxLon) {
     issues.push({ rule: "OUTSIDE_COUNTRY", severity: "error",
-      message: `GPS point ${r.latitude}, ${r.longitude} is outside the country area` });
+      message: `GPS point ${r.latitude}, ${r.longitude} is outside the country area`, params: { lat: r.latitude, lon: r.longitude } });
   }
-  if (r.individuals < r.households) {
+  return [...issues, ...checkPopulation(r.households, r.individuals)];
+}
+
+export function checkPopulation(households: number, individuals: number): Issue[] {
+  const issues: Issue[] = [];
+  if (individuals < households) {
     issues.push({ rule: "FEWER_PEOPLE_THAN_HOUSEHOLDS", severity: "error",
-      message: `${r.individuals} people for ${r.households} households` });
-  } else if (r.households > 0) {
-    const size = r.individuals / r.households;
+      message: `${individuals} people for ${households} households`, params: { people: individuals, households } });
+  } else if (households > 0) {
+    const size = individuals / households;
     if (size < LIMITS.minHouseholdSize || size > LIMITS.maxHouseholdSize) {
       issues.push({ rule: "HOUSEHOLD_SIZE", severity: "warning",
-        message: `Average household size is ${size.toFixed(1)}` });
+        message: `Average household size is ${size.toFixed(1)}`, params: { size } });
     }
-  } else if (r.individuals > 0) {
-    issues.push({ rule: "HOUSEHOLD_SIZE", severity: "warning", message: "People recorded with no household" });
+  } else if (individuals > 0) {
+    issues.push({ rule: "HOUSEHOLD_SIZE", severity: "warning", message: "People recorded with no household", params: {} });
   }
   return issues;
 }
@@ -56,5 +61,5 @@ export function checkRecord(r: SurveyRecord): Issue[] {
 export function checkChange(previous: number, current: number): Issue | null {
   const high = Math.max(previous, current), low = Math.max(1, Math.min(previous, current));
   if (high < 100 || high / low < LIMITS.changeFactor) return null;
-  return { rule: "SUDDEN_CHANGE", severity: "warning", message: `Population went from ${previous} to ${current}` };
+  return { rule: "SUDDEN_CHANGE", severity: "warning", message: `Population went from ${previous} to ${current}`, params: { from: previous, to: current } };
 }

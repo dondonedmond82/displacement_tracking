@@ -86,7 +86,7 @@ export async function clusters(db: Db, f: Filters, km: number) {
 
 export async function issues(db: Db) {
   return db.query(
-    `SELECT q.rule, q.severity, q.message, q.site_code, q.source_row, b.source_file
+    `SELECT q.rule, q.severity, q.message, q.params, q.site_code, q.source_row, b.source_file
      FROM quality_issue q JOIN import_batch b ON b.id = q.batch_id
      ORDER BY q.severity, q.batch_id, q.source_row LIMIT 500`);
 }

@@ -37,9 +37,9 @@ function openServer(url: string): Db {
   };
 }
 
-/** Embedded PostGIS held in memory, for the demo and the tests. */
-async function openEmbedded(): Promise<Db> {
-  const lite = await PGlite.create({ extensions: { postgis } });
+/** Embedded PostGIS: kept in a folder, or in memory for the tests. */
+async function openEmbedded(folder?: string): Promise<Db> {
+  const lite = await PGlite.create({ ...(folder ? { dataDir: folder } : {}), extensions: { postgis } });
   return {
     query: async (sql, params) => (await lite.query(sql, params as any[])).rows as any,
     transaction: (fn) =>
@@ -50,8 +50,8 @@ async function openEmbedded(): Promise<Db> {
   };
 }
 
-export async function openDb(url = process.env.DATABASE_URL): Promise<Db> {
-  const db = url ? openServer(url) : await openEmbedded();
+export async function openDb(url = process.env.DATABASE_URL, folder?: string): Promise<Db> {
+  const db = url ? openServer(url) : await openEmbedded(folder);
   const schema = await readFile(new URL("../../db/schema.sql", import.meta.url), "utf8");
   const statements = schema.replace(/--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
   for (const s of statements) await db.query(s);

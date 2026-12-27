@@ -54,3 +54,39 @@ CREATE TABLE IF NOT EXISTS quality_issue (
   severity      text NOT NULL CHECK (severity IN ('error', 'warning')),
   message       text NOT NULL
 );
+
+-- Values behind each message, so that the page can write it in French or English.
+ALTER TABLE quality_issue ADD COLUMN IF NOT EXISTS params jsonb;
+
+CREATE TABLE IF NOT EXISTS app_user (
+  id               integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  username         text NOT NULL,
+  password_hash    text NOT NULL,
+  default_password boolean NOT NULL DEFAULT false,
+  can_read         boolean NOT NULL DEFAULT true,
+  can_write        boolean NOT NULL DEFAULT false,
+  can_update       boolean NOT NULL DEFAULT false,
+  can_delete       boolean NOT NULL DEFAULT false,
+  is_admin         boolean NOT NULL DEFAULT false,
+  created_at       timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS app_user_name_idx ON app_user (lower(username));
+
+-- Only a hash of the session token is stored: a copy of the database does not give access.
+CREATE TABLE IF NOT EXISTS user_session (
+  token_hash text PRIMARY KEY,
+  user_id    integer NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+
+-- Who changed which figure, and what it was before.
+CREATE TABLE IF NOT EXISTS change_log (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  changed_at timestamptz NOT NULL DEFAULT now(),
+  username   text NOT NULL,
+  action     text NOT NULL CHECK (action IN ('import', 'update', 'delete')),
+  subject    text NOT NULL,
+  round      integer,
+  before     jsonb,
+  after      jsonb
+);

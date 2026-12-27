@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ensureAdmin } from "../src/server/auth";
 import { createApp } from "../src/server/app";
 import { openDb, type Db } from "../src/server/db";
 import { importCsv } from "../src/server/importer";
@@ -100,15 +101,23 @@ describe("models", () => {
 });
 
 describe("API", () => {
-  let db: Db, server: Server, base: string;
+  let db: Db, server: Server, base: string, admin: string;
+  const send = (cookie: string, method: string, path: string, body?: unknown, type = "application/json") => fetch(base + path, { method,
+    headers: { cookie, ...(body === undefined ? {} : { "content-type": type }) }, body: body === undefined ? undefined : type === "text/csv" ? (body as string) : JSON.stringify(body) });
+  const login = async (username: string, password: string) => {
+    const res = await send("", "POST", "/api/login", { username, password });
+    return { status: res.status, cookie: res.headers.get("set-cookie")?.split(";")[0] ?? "", header: res.headers.get("set-cookie") ?? "" };
+  };
   beforeAll(async () => {
     db = await openDb("");
     await importCsv(db, "demo.csv", readFileSync("data/synthetic_survey.csv", "utf8"));
-    server = createApp(db, "secret").listen(0);
+    await ensureAdmin(db, "");
+    server = createApp(db).listen(0);
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    admin = (await login("admin", "admin")).cookie;
   });
   afterAll(async () => { server.close(); await db.close(); });
-  const get = async (p: string) => (await fetch(base + p)).json() as Promise<any>;
+  const get = async (p: string) => (await send(admin, "GET", p)).json() as Promise<any>;
 
   it("returns GeoJSON whose total matches the trend", async () => {
     const sites = await get("/api/sites?round=6"), trend = await get("/api/trend");
@@ -142,12 +151,83 @@ describe("API", () => {
     expect(c.length).toBeGreaterThan(0);
     expect(c.every((x: any) => x.sites >= 3)).toBe(true);
   });
-  it("rejects bad parameters and unauthorised uploads", async () => {
-    expect((await fetch(`${base}/api/sites?round=abc`)).status).toBe(400);
-    const post = (token: string) => fetch(`${base}/api/imports?filename=n.csv`, { method: "POST",
-      headers: { "content-type": "text/csv", authorization: `Bearer ${token}` }, body: csv(row({ round: 99, _uuid: "new", site_code: "NEW" })) });
-    expect((await post("wrong")).status).toBe(401);
-    expect((await post("secret")).status).toBe(201);
+  it("shows nothing before login", async () => {
+    for (const p of ["me", "options", "sites?round=6", "trend", "breakdown", "panel", "issues", "changes", "clusters?round=6", "export.csv?round=6", "users",
+      "nearby?lat=4&lon=18&km=5&round=6"]) expect((await send("", "GET", `/api/${p}`)).status, p).toBe(401);
+    expect((await send("displacement_session=wrong", "GET", "/api/options")).status).toBe(401);
+    expect((await login("admin", "wrong")).status).toBe(401);
+    expect((await login("nobody", "admin")).status).toBe(401);
+    const good = await login("ADMIN", "admin");
+    expect(good.header).toMatch(/HttpOnly/); expect(good.header).toMatch(/SameSite=Strict/);
+    expect((await send(admin, "GET", "/api/sites?round=abc")).status).toBe(400);
+  });
+  it("applies each privilege on the server", async () => {
+    const add = (username: string, more = {}) => send(admin, "POST", "/api/users",
+      { username, password: "a-long-one", can_read: true, can_write: false, can_update: false, can_delete: false, is_admin: false, ...more });
+    expect((await add("reader")).status).toBe(201);
+    expect((await add("Reader")).status).toBe(409);
+    expect((await add("x")).status).toBe(422);
+    expect((await add("short", { password: "1234567" })).status).toBe(422);
+    expect((await add("blind", { can_read: false, can_write: true })).status).toBe(422);
+    await add("writer", { can_write: true }); await add("editor", { can_update: true }); await add("remover", { can_delete: true });
+
+    const values = { assessed_on: "2023-06-10", households: 100, individuals: 500, cause: "flood", priority_need: "water" };
+    const target = (await get("/api/sites?round=6")).features[0].properties.submission_id;
+    const file = (n: string) => csv(row({ round: 99, _uuid: n, site_code: n }));
+    const tries = async (name: string) => {
+      const { cookie } = await login(name, "a-long-one");
+      return [(await send(cookie, "GET", "/api/options")).status, (await send(cookie, "POST", `/api/imports?filename=${name}.csv`, file(name), "text/csv")).status,
+        (await send(cookie, "PUT", `/api/assessments/${target}`, values)).status, (await send(cookie, "DELETE", `/api/assessments/missing`)).status,
+        (await send(cookie, "GET", "/api/users")).status];
+    };
+    expect(await tries("reader")).toEqual([200, 403, 403, 403, 403]);
+    expect(await tries("writer")).toEqual([200, 201, 403, 403, 403]);
+    expect(await tries("editor")).toEqual([200, 403, 204, 403, 403]);
+    expect(await tries("remover")).toEqual([200, 403, 403, 404, 403]);
+    const log = await get("/api/changes");
+    expect(log.map((c: any) => `${c.username} ${c.action}`)).toEqual(["editor update", "writer import"]);
+    expect(log[0].after.households).toBe(100);
+  });
+  it("applies a change of privileges or password at once", async () => {
+    const users = await get("/api/users"), id = users.find((u: any) => u.username === "reader").id, me = users.find((u: any) => u.username === "admin").id;
+    const { cookie } = await login("reader", "a-long-one");
+    await send(admin, "PUT", `/api/users/${id}`, { can_read: false });
+    expect((await send(cookie, "GET", "/api/options")).status).toBe(403);
+    await send(admin, "PUT", `/api/users/${id}`, { can_read: true, password: "another-one" });
+    expect((await send(cookie, "GET", "/api/options")).status).toBe(401);
+    expect((await login("reader", "another-one")).status).toBe(200);
+    expect((await send(admin, "PUT", `/api/users/${me}`, { is_admin: false })).status).toBe(422);
+    expect((await send(admin, "DELETE", `/api/users/${me}`)).status).toBe(422);
+    expect((await send(admin, "DELETE", `/api/users/${id}`)).status).toBe(204);
+    expect((await login("reader", "another-one")).status).toBe(401);
+    expect(JSON.stringify(users)).not.toContain("hash");
+  });
+  it("works out the quality checks again after a correction or a deletion", async () => {
+    const flagged = async () => (await get("/api/panel")).filter((r: any) => r.flagged && r.code === "BRI-04").map((r: any) => r.round);
+    const at = async (n: number) => (await get(`/api/sites?round=${n}`)).features.map((f: any) => f.properties).find((p: any) => p.code === "BRI-04");
+    expect(await flagged()).toEqual([5, 6]);
+    const { submission_id, individuals, ...p } = await at(5);
+    const values = { assessed_on: p.assessed_on, households: p.households, cause: p.cause, priority_need: p.priority_need };
+    expect((await send(admin, "PUT", `/api/assessments/${submission_id}`, { ...values, individuals: 1 })).status).toBe(422);
+    expect((await send(admin, "PUT", `/api/assessments/${submission_id}`, { ...values, individuals: individuals / 10 })).status).toBe(204);
+    expect(await flagged()).toEqual([]);
+    await send(admin, "PUT", `/api/assessments/${submission_id}`, { ...values, individuals });
+    expect(await flagged()).toEqual([5, 6]);
+    expect((await send(admin, "DELETE", `/api/assessments/${submission_id}`)).status).toBe(204);
+    expect(await flagged()).toEqual([]);
+    expect(await at(5)).toBeUndefined();
+  });
+  it("refuses other websites and repeated wrong passwords, and logs out", async () => {
+    const other = await fetch(`${base}/api/logout`, { method: "POST", headers: { cookie: admin, origin: "https://example.org" } });
+    expect(other.status).toBe(403);
+    for (let i = 0; i < 10; i++) await login("target", "wrong");
+    expect((await login("target", "wrong")).status).toBe(429);
+    const { cookie } = await login("admin", "admin");
+    await send(cookie, "POST", "/api/logout");
+    expect((await send(cookie, "GET", "/api/me")).status).toBe(401);
+    expect((await send(admin, "POST", "/api/me/password", { current: "wrong", next: "long-enough" })).status).toBe(422);
+    expect((await send(admin, "POST", "/api/me/password", { current: "admin", next: "long-enough" })).status).toBe(204);
+    expect((await get("/api/me")).default_password).toBe(false);
   });
   it("exports safe CSV", () => {
     expect(toCsv([{ a: "=1+1", b: 'x,"y"', c: -5 }])).toBe('a,b,c\r\n\'=1+1,"x,""y""",-5\r\n');

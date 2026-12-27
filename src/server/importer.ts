@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { parse } from "csv-parse/sync";
+import { AppError } from "./auth";
 import type { Db } from "./db";
+import { logChange } from "./records";
 import { checkChange, checkRecord, LIMITS, recordSchema, type Issue, type SurveyRecord } from "./quality";
 
 export interface ImportResult { batchId: number; total: number; accepted: number; rejected: number; warnings: number }
-export class ImportError extends Error {}
+const fail = (code: string, message: string, params = {}) => new AppError(422, code, message, params);
 
-export async function importCsv(db: Db, sourceFile: string, content: string): Promise<ImportResult> {
+export async function importCsv(db: Db, sourceFile: string, content: string, user?: string): Promise<ImportResult> {
   const sha256 = createHash("sha256").update(content).digest("hex");
   let raw: { record: Record<string, string>; info: { lines: number } }[];
   try {
@@ -15,25 +17,25 @@ export async function importCsv(db: Db, sourceFile: string, content: string): Pr
     const delimiter = firstLine.includes(";") ? ";" : ",";
     raw = parse(content, { delimiter, columns: true, bom: true, skip_empty_lines: true, info: true }) as any;
   } catch (e) {
-    throw new ImportError(`The file is not a valid CSV: ${(e as Error).message}`);
+    throw fail("not_csv", `The file is not a valid CSV: ${(e as Error).message}`);
   }
-  if (!raw.length) throw new ImportError("The file has no data rows");
+  if (!raw.length) throw fail("empty_file", "The file has no data rows");
   const missing = Object.keys(recordSchema.shape).filter((c) => !(c in raw[0]!.record));
-  if (missing.length) throw new ImportError(`Missing columns: ${missing.join(", ")}`);
+  if (missing.length) throw fail("missing_columns", `Missing columns: ${missing.join(", ")}`, { columns: missing.join(", ") });
 
   return db.transaction(async (tx) => {
     const [batch] = await tx.query<{ id: number }>(
       `INSERT INTO import_batch (source_file, sha256, rows_total) VALUES ($1, $2, $3)
        ON CONFLICT (sha256) DO NOTHING RETURNING id`, [sourceFile, sha256, raw.length]);
-    if (!batch) throw new ImportError("This file has already been imported");
+    if (!batch) throw fail("already_imported", "This file has already been imported");
 
     let accepted = 0, warnings = 0;
     const log = async (row: number, id: string | undefined, site: string | undefined, i: Issue) => {
       if (i.severity === "warning") warnings++;
       await tx.query(
-        `INSERT INTO quality_issue (batch_id, source_row, submission_id, site_code, rule, severity, message)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [batch.id, row, id || null, site || null, i.rule, i.severity, i.message]);
+        `INSERT INTO quality_issue (batch_id, source_row, submission_id, site_code, rule, severity, message, params)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+        [batch.id, row, id || null, site || null, i.rule, i.severity, i.message, JSON.stringify(i.params)]);
     };
 
     // Rounds are processed in order so that each one is compared with the round before it.
@@ -43,7 +45,8 @@ export async function importCsv(db: Db, sourceFile: string, content: string): Pr
     for (const { line, raw: source, parsed } of rows) {
       if (!parsed.success) {
         const message = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-        await log(line, source._uuid, source.site_code, { rule: "INVALID_FIELD", severity: "error", message });
+        await log(line, source._uuid, source.site_code, { rule: "INVALID_FIELD", severity: "error", message,
+          params: { fields: [...new Set(parsed.error.issues.map((i) => i.path.join(".")))].join(", ") } });
         continue;
       }
       const r = parsed.data;
@@ -68,6 +71,7 @@ export async function importCsv(db: Db, sourceFile: string, content: string): Pr
     const rejected = raw.length - accepted;
     await tx.query("UPDATE import_batch SET rows_accepted = $1, rows_rejected = $2 WHERE id = $3",
       [accepted, rejected, batch.id]);
+    if (user) await logChange(tx, user, "import", sourceFile, null, null, { accepted, rejected });
     return { batchId: batch.id, total: raw.length, accepted, rejected, warnings };
   });
 }
@@ -85,14 +89,14 @@ async function checkAgainstDatabase(tx: { query: Db["query"] }, r: SurveyRecord)
        (SELECT individuals FROM assessment WHERE site_code = $4 AND round < $5 ORDER BY round DESC LIMIT 1) AS previous
      FROM p`,
     [r.longitude, r.latitude, r._uuid, r.site_code, r.round, r.town_code]);
-  if (c.dup_id) issues.push({ rule: "DUPLICATE_SUBMISSION", severity: "error", message: "Submission already recorded" });
+  if (c.dup_id) issues.push({ rule: "DUPLICATE_SUBMISSION", severity: "error", message: "Submission already recorded", params: {} });
   else if (c.dup_round) issues.push({ rule: "DUPLICATE_SITE_ROUND", severity: "error",
-    message: `Site already assessed in round ${r.round}` });
-  if (c.town_km === null) issues.push({ rule: "UNKNOWN_TOWN", severity: "error", message: `Unknown town code ${r.town_code}` });
+    message: `Site already assessed in round ${r.round}`, params: { round: r.round } });
+  if (c.town_km === null) issues.push({ rule: "UNKNOWN_TOWN", severity: "error", message: `Unknown town code ${r.town_code}`, params: { town: r.town_code } });
   else if (c.town_km > LIMITS.townKm) issues.push({ rule: "FAR_FROM_TOWN", severity: "warning",
-    message: `Point is ${Math.round(c.town_km)} km from the declared town` });
+    message: `Point is ${Math.round(c.town_km)} km from the declared town`, params: { km: c.town_km } });
   if (c.moved_km !== null && c.moved_km > LIMITS.movedKm) issues.push({ rule: "SITE_MOVED", severity: "warning",
-    message: `Point is ${c.moved_km.toFixed(1)} km from the site's recorded position` });
+    message: `Point is ${c.moved_km.toFixed(1)} km from the site's recorded position`, params: { km: c.moved_km } });
   if (c.previous !== null) {
     const change = checkChange(c.previous, r.individuals);
     if (change) issues.push(change);
